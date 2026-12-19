@@ -1,0 +1,102 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>努比亚手机管理器 · 开场预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090a0c;color:#eeeff1;font:14px "Microsoft YaHei UI",sans-serif;overflow:hidden}main{height:100dvh;display:flex;flex-direction:column}#stage{flex:1;position:relative;min-height:0;background:black}canvas{position:absolute;width:100%;height:100%;display:block}footer{display:flex;align-items:center;gap:16px;padding:0 3vw;height:74px;border-top:1px solid #232428;user-select:none;background:#151415}button{font:inherit;white-space:nowrap;cursor:pointer;border:0;background:none;color:#d8d9dc;padding:8px;border-radius:9px;display:flex;align-items:center;gap:7px}button:hover{background:#24262b;color:white}button:focus-visible{outline:2px solid #ef4455}#play{background:#fafafa;color:#111;width:38px;height:38px;border-radius:50%;justify-content:center}svg{width:18px;height:18px}input{flex:1;min-width:40px;accent-color:#e42a43;height:4px;cursor:pointer}time{font:13px Consolas,monospace;white-space:nowrap;color:#bbbfc7}#speed{font:15px Consolas;min-width:48px;justify-content:center}#loop.on{color:#ff5268;background:#301820}label{font-size:12px;color:#9397a1;letter-spacing:1px}#stage:fullscreen{background:black}#stage:fullscreen canvas{object-fit:contain}#demo{position:absolute;right:22px;top:20px;padding:5px 10px;color:#a5a8af;border:1px solid #ffffff21;font-size:11px;letter-spacing:1px;border-radius:5px;pointer-events:none}
+@media(max-width:780px){footer{gap:5px;height:60px}label,button span{display:none}time{font-size:11px}}
+#enter{position:absolute;left:50%;top:calc(50% + clamp(68px,14vh,126px));transform:translate(-50%,9px);opacity:0;visibility:hidden;transition:opacity .24s,transform .24s,visibility 0s .24s;pointer-events:none;border-radius:30px;background:#df0022;color:white;justify-content:center;width:170px;height:46px;gap:14px;font-size:15px;letter-spacing:2px;box-shadow:0 6px 32px #e4002128}
+#enter.ready{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0);transition-delay:0s}
+#enter:hover{background:#fa1137;box-shadow:0 5px 32px #ed002347}#enter svg{transition:transform .2s}#enter:hover svg{transform:translateX(4px)}#enter:active{transform:translate(-50%,2px)}
+@media(max-height:360px){#enter{top:calc(50% + 38px);height:36px}}#enter{overflow:hidden;isolation:isolate}
+#enter::before{content:"";position:absolute;inset:-50% auto -50% 0;width:52%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,158,147,.16) 28%,rgba(255,241,229,.52) 48%,rgba(255,210,192,.27) 57%,transparent 100%);transform:translateX(-140%) skewX(-22deg)}
+#enter.ready::before{animation:buttonSweep 3.2s .38s infinite}
+@keyframes buttonSweep{0%{transform:translateX(-140%) skewX(-22deg)}28%,100%{transform:translateX(235%) skewX(-22deg)}}footer,#demo{display:none!important}#stage{height:100vh}#enter:focus:not(:focus-visible){outline:none}</style>
+<main><div id="stage"><canvas id="cv" aria-label="摄影镜头光圈与相机图标开场动画，点击跳过"></canvas><button id="enter">开始使用<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button><div id="demo" hidden>界面示意</div></div>
+<footer><button id="play" title="播放或暂停（空格）"></button><button id="again" title="从头重播（R）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span>重播</span></button><input id="seek" aria-label="时间轴" type="range" min="0" max="6360" value="0" step="1"><time id="time"></time><button id="speed" title="切换速度">1×</button><button id="loop" title="循环播放"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m15 2 4 4-4 4M19 6H7Q3 6 3 10v3m6 9-4-4 4-4M5 18h12q4 0 4-4v-3"/></svg><span>循环</span></button><button id="full" title="全屏（F）"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button></footer></main>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),tau=Math.PI*2,logo=new Path2D('M2 7H16L20 2H35L39 7H53V31H2Z M39 18A11.5 11.5 0 1 0 16 18A11.5 11.5 0 1 0 39 18 M34 18A6.5 6.5 0 1 1 21 18A6.5 6.5 0 1 1 34 18'),cl=x=>Math.max(0,Math.min(1,x)),ease=(x,a,b)=>{let p=cl((x-a)/(b-a));return p*p*(3-2*p)},mix=(a,b,k)=>a+(b-a)*k;
+let c=ctx,W,H,S,frame=0,rate=1,playing=false,loop=false,last=0,req=0,hold=0;
+function layer(w,h,fn){let old=c,m=document.createElement('canvas');m.width=w;m.height=h;c=m.getContext('2d');c.save();fn();c.restore();c=old;return m}
+function grad(g,colors){colors.forEach((s,i)=>Array.isArray(s)?g.addColorStop(...s):g.addColorStop(i/(colors.length-1),s));return g}
+function radial(r,...colors){return grad(c.createRadialGradient(0,0,0,0,0,r),colors)}
+function circle(r,fill,stroke,w=1){c.beginPath();c.arc(0,0,r,0,tau);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke()}}
+function ring(r,w,...a){circle(r,null,grad(c.createConicGradient(-.26,0,0),a),w)}
+function label(s,x,y,size,col,align='left',weight=400,font='"Microsoft YaHei UI",sans-serif'){c.font=weight+' '+size+'px '+font;c.fillStyle=col;c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y)}
+function glow(x,y,w,h,clr,rot=0){c.save();c.translate(x,y);c.rotate(rot);c.scale(w,h);circle(1,radial(1,clr,'transparent'));c.restore()}
+function arcText(str,r,a,step,dir){c.save();c.rotate(a-dir*step*(str.length-1)/2);for(let ch of str){c.save();c.translate(0,-r);if(dir<0)c.rotate(Math.PI);label(ch,0,0,11,'#a7a9b1','center',500,'Arial');c.restore();c.rotate(step*dir)}c.restore()}
+let seed=247;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+const steel=['#121317','#aab0b9','#30343b','#060609','#444853','#19191f','#c8cbd0','#121317'];
+function box(x,y,w,h,r,fill,edge){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=1;c.stroke()}}
+const chrome=['#292728','#f6f4f0','#878682','#383634','#e1dfda','#636360','#2a2929'];
+const anod=['#151314','#908785','#262425','#100f10','#675d5c','#242120','#060607','#151314'];
+function optic(x,y,r){c.save();c.translate(x,y);c.scale(r/100,r/100);circle(100,'#040406');ring(95,4,...anod);circle(89,radial(90,'#000','#090b11','#20212a','#030408'));for(let j=0;j<7;j++)ring(42+j*6,2,...anod);circle(43,radial(43,'#0d2233','#141021','#010206','#272a38'));c.globalCompositeOperation='screen';glow(-12,-15,14,24,'#74d8ffdf',.63);glow(15,11,21,10,'#8b65cda0',-.7);glow(-4,-15,6,6,'white');c.restore()}
+const plate=layer(1620,1560,()=>{c.scale(3,3);c.translate(10,10);box(0,0,520,810,25,grad(c.createLinearGradient(0,0,520,0),chrome));box(4,4,512,810,22,'#131315');box(10,10,500,388,17,'#080809','#555');
+c.save();c.beginPath();c.roundRect(11,11,498,386,16);c.clip();c.fillStyle=grad(c.createLinearGradient(22,40,480,360),['#2b292a','#0a090a','#191819','#070608']);c.fillRect(10,10,500,390);
+c.beginPath();c.moveTo(9,9);c.lineTo(515,9);c.lineTo(515,161);c.lineTo(302,161);c.bezierCurveTo(284,161,272,180,253,180);c.lineTo(9,180);c.closePath();c.fillStyle=grad(c.createLinearGradient(0,0,490,85),['#999693','#ece8e1','#c3bfb9','#f8f5ee','#bcb9b6']);c.fill();c.save();c.clip();for(let i=0;i<3200;i++){c.fillStyle=rand()>.5?'#ffffff27':'#23170a15';c.fillRect(rand()*560-90,rand()*180,30+rand()*125,.34)}c.restore();
+box(31,40,177,126,13,grad(c.createConicGradient(.7,118,103),anod),'#77716a');optic(119,103,55);
+box(317,42,117,24,12,'#08080a','#6a6561');optic(329,54,8);optic(354,54,6);box(371,46,58,16,8,'#fff8df','#a69e90');
+c.save();c.translate(467,54);circle(20,'#d6202b');c.scale(.57,.57);c.translate(-27,-16);c.fillStyle='white';c.fill(logo);c.restore();
+label('C O M M U N I T Y    E D I T I O N',478,178,8.4,'#d7d1c8','right',500,'Arial');
+box(247,218,230,137,13,grad(c.createLinearGradient(246,211,479,355),['#292728','#111012','#060606']),'#494548');box(386,240,78,90,12,'#030304','#292627');box(393,251,64,68,7,'#17181c','#383738');optic(425,285,30);
+label('TRIPLE OIS SYSTEM',311,282,9,'#e3dfda','center',600,'Arial');label('18mm   35mm   85mm',311,295,8,'#b2ada7','center',400,'Arial');c.restore();
+box(10,401,500,260,3,'#242223');for(let j=0;j<22000;j++){let x=11+rand()*498,y=402+rand()*115;c.fillStyle=rand()>.5?'#ffffff20':'#0006';c.fillRect(x,y,.45+rand()*2,.7+rand()*1.2)}
+c.save();c.translate(380,423);c.scale(1.7,1.7);c.fillStyle='#100f11';c.fill(logo);c.restore()});
+const rim=layer(1280,1280,()=>{c.translate(640,640);c.scale(2.4,2.4);circle(254,'#030304');ring(249,5,...steel);ring(237,20,'#640009','#ed1828','#ff6351','#a00b16','#380508','#ea1325','#ff7263','#a1030b','#640009');ring(227,2,...chrome);circle(224,grad(c.createConicGradient(.15,0,0),anod));for(let i=0;i<84;i++)circle(130+i*1.13,null,i%2?'#00000048':'#ffffff18',.53);ring(208,2,...steel);ring(194,2,...anod);ring(159,5,...anod);ring(140,5,...steel);circle(136,'#030304');ring(122,8,...anod);circle(111,'#06060b')});
+const glass=layer(880,880,()=>{c.translate(440,440);c.scale(2.5,2.5);circle(166,'#030509');c.clip();
+circle(166,radial(166,'#000105',[.32,'#04050d'],[.55,'#0d1122'],[.72,'#121322'],[.88,'#080b15'],'#242333'));
+c.globalCompositeOperation='screen';glow(-105,-90,103,47,'#386d8f99',-.8);glow(91,106,120,50,'#503887ac',-.71);glow(123,-32,29,108,'#00666388',-.32);
+for(let i=0;i<26;i++){let r=52+rand()*108;circle(r,null,'rgba(126,132,225,'+rand()*.12+')',rand()*1.8)}
+for(let i=0;i<9;i++){let r=68+i*12;ring(r,i%3?1:3,'#0000','#8674d244','#0000','#0000','#44889355','#24153922','#0000')}
+circle(63,radial(63,'#010001','#000207','#151123'), '#4b47784f',2);c.globalCompositeOperation='source-over';circle(52,'#010204');});
+function opening(t){
+ const stroke=(a,b)=>{let u=cl((t-a)/(b-a));return u*u*u*(10+u*(6*u-15))};
+ const dial=.57+.405*stroke(1.66,2.22)-.505*stroke(2.22,2.83);
+ const shutter=1-stroke(3.09,3.25)+stroke(3.33,3.52);
+ return dial*shutter
+}
+function iris(k){
+ c.save();circle(166);c.clip();
+ const a=tau/10,r=151*(1-k),tip=r*Math.tan(a/2),pivot=174,angle=Math.acos(r/pivot),end=-Math.sqrt(pivot*pivot-r*r);
+ c.rotate(angle-.48);
+ for(let j=0;j<10;j++){
+ c.rotate(a);const co=Math.cos(a),si=Math.sin(a),bend=r+20,mid=(end-tip)*.5;
+ c.beginPath();c.moveTo(r,-tip);c.lineTo(r,tip);
+ c.quadraticCurveTo(bend*co-mid*si,bend*si+mid*co,r*co-end*si,r*si+end*co);
+ c.arc(0,0,pivot,a-angle,-angle,true);c.quadraticCurveTo(bend,mid,r,-tip);c.closePath();
+ c.fillStyle=grad(c.createLinearGradient(r,-tip,r+74,12-tip),['#50535b','#363941','#22242a','#121317']);c.fill();c.strokeStyle='#07080b';c.lineWidth=1.55;c.stroke();
+ }
+ circle(167,radial(167,'#0004',[.52,'#0000'],[.84,'#0003'],'#000c'));c.restore()}
+function lens(t){let fade=ease(t,0,.38)*(1-ease(t,3.74,3.86)),k=1-opening(t);
+c.save();c.globalAlpha=fade;c.translate(W/2,H/2);let zoom=ease(t,.65,1.82),scale=mix(Math.min(W/690,H/618),Math.min(W/282,H/272),zoom);let panX=mix(260,126,zoom),panY=mix(228,286,zoom);c.scale(scale,scale);c.translate(-panX,-panY);c.drawImage(plate,-10,-10,540,520);c.fillStyle=grad(c.createLinearGradient(0,425,0,510),["#02020400","#020204"]);c.fillRect(-11,425,542,86);c.translate(126,286);c.scale(.375,.375);c.drawImage(rim,-266.67,-266.67,533.34,533.34);
+c.save();c.scale(.645,.645);c.drawImage(glass,-176,-176,352,352);glow(-20,-25,36,16,"#4eabcbad",-.8);glow(15,15,24,10,"#887aea99",-.8);iris(k);c.save();circle(166);c.clip();c.globalCompositeOperation='screen';c.globalAlpha=fade*(1-k*.86);
+let m=ease(t,.03,3.74);glow(-151+105*m,-68-37*m,96,23,'#73caff73',-.65);glow(85,97,67,16,'#a877ff60',-.72);
+glow(-65+40*m,-55,17,8,'#8cddfb91',-.6);glow(47-45*m,42,16,10,'#b481ff70',-.48);
+c.rotate(-.8+m*.83);ring(150,4,'#0000','#23219e44','#0000','#0000','#479ad9aa','#0000');ring(133,1.5,'#0000','#7430ff77','#0000','#008df577','#0000');
+c.restore();c.restore();c.rotate(-2.5+m*3.2);glow(0,-243,66,6,'#ffffffca');glow(0,-232,95,8,'#ed183788');c.restore()}
+let real=null;
+function dashboard(t){
+ const k=ease(t,2.94,3.86);
+ if(!real||!k)return;
+ c.save();c.globalAlpha=k;
+ c.drawImage(real,0,12*(1-k),W,H);
+ c.restore();
+}function draw(seconds){let t=seconds-2.36;c=ctx;c.fillStyle='#020204';c.fillRect(0,0,W,H);if(seconds<3.86){lens(seconds);c.save();c.translate(W/2,H/2);c.scale(W,H);circle(1,radial(.68,"#02020400",[.42,"#02020400"],[.68,"#02020477"],[.89,"#020204"],"#020204"));c.restore()}dashboard(t);$('demo').hidden=t<3.58;
+if(t>1.56){let f=ease(t,1.56,1.82),p=ease(t,2.94,3.67),u=Math.max(.7,Math.min(W/1100,H/640)),w=mix(239*S*(1+.065*(1-f)),108/devicePixelRatio,p),x=mix(W/2,80/devicePixelRatio,p),y=mix(H/2-12*S,40.5/devicePixelRatio,p);
+c.save();c.translate(x,y);c.globalAlpha=f*(1-ease(t,3.53,3.76));glow(0,0,w*.92,w*.44,'rgba(184,0,21,'+(.13*(1-p))+')');c.scale(w/55,w/55);c.translate(-27.5,-16.5);let a=-6+ease(t,1.56,2.32)*73;let g=c.createLinearGradient(a-10,0,a+9,0);c.fillStyle=grad(g,['#e40021','#ff2039','#ff8e8d','#e40021','#650210']);c.fill(logo);c.restore();
+c.save();c.globalAlpha=ease(t,2.02,2.5)*(1-ease(t,2.88,3.18));label('手机管理器  2.3',W/2,H/2+56*S+9*(1-ease(t,2.02,2.5)),18*S,'#d6d6db','center',400);c.restore()}
+$('seek').value=seconds*1000;$('time').textContent=seconds.toFixed(2)+' / 6.36'}
+function resize(){let b=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio);W=b.width;H=b.height;S=Math.min(W/625,H/686,1.32);cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);draw(frame)}
+const gate=5.12,enter=$('enter');
+let phase='intro',start=0;
+const send=s=>window.chrome.webview.postMessage(s);
+function waitAtLogo(){if(phase!=='intro')return;phase='wait';draw(gate);frame=gate;enter.classList.add('ready');enter.focus({preventScroll:true});send('gate')}
+function tick(t){if(phase!=='intro'&&phase!=='enter')return;
+ if(!start)start=t;frame=Math.min(6.36,(phase==='enter'?gate:0)+(t-start)/1000);
+ if(phase==='intro'&&frame>=gate){waitAtLogo();return}
+ draw(frame);if(frame>=6.36){phase='done';send('done');return}
+ requestAnimationFrame(tick)}
+function proceed(){if(phase!=='wait')return;phase='opening';enter.classList.remove('ready');send('prepare');setTimeout(begin,850)}
+function begin(){if(phase!=='opening')return;phase='enter';start=0;requestAnimationFrame(tick)}
+window.chrome.webview.addEventListener('message',ev=>{if(phase!=='opening')return;let img=new Image;img.onload=()=>{real=img;begin()};img.onerror=begin;img.src=ev.data});
+enter.onclick=proceed;cv.onclick=waitAtLogo;
+onkeydown=e=>{if(e.key==='Escape'){send('done');return}if(e.code==='Space'||e.key==='Enter'){e.preventDefault();if(phase==='intro')waitAtLogo();else proceed()}};
+new ResizeObserver(resize).observe($('stage'));resize();send('running');requestAnimationFrame(tick)
+</script></html>

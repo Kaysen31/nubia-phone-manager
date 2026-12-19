@@ -1,0 +1,11 @@
+/build/
+*.exe
+*.dll
+*.dex
+*.class
+*.zip
+*.log
+.env
+.vs/
+*.user
+/qa/

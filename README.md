@@ -4,9 +4,11 @@ Windows x64 上通过 ADB 浏览手机相册和常用文档，按需把文件复
 
 ## 程序预览
 
-**启动画面**
+**原版启动画面**
 
-![程序启动画面](preview/opening-preview.png)
+下图展示原版界面。开源版启动画面使用自制相机图标。
+
+![原版程序启动画面](preview/opening-preview.png)
 
 **文件管理界面**
 
